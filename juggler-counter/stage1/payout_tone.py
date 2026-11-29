@@ -10,7 +10,7 @@
 強さが しきい値 を超えている時間の長さで ブドウ／チェリー を区別する。
 
 使い方:
-  python3 payout_tone.py 録音.mp3 [--th 16]
+  python3 payout_tone.py 録音.mp3 [--th 11]
 """
 import argparse
 import subprocess
@@ -37,7 +37,9 @@ def tone_strength(x):
         line = d[i - 1:i + 2].max(0)
         neighbors = np.r_[i - 40:i - 6, i + 6:i + 40]
         rows.append(line - np.median(d[neighbors], axis=0))
-    s = np.median(np.array(rows), axis=0)  # 多くの線が同時に強いときだけ大きくなる
+    # 下から25%の値＝「ほぼ全部の高さが同時に強い」ときだけ大きくなる。
+    # メダルを触る音は一部の高さだけ強いので、ここで小さくなる（MJ6の0:16で確認）
+    s = np.percentile(np.array(rows), 25, axis=0)
     return t, np.convolve(s, np.ones(3) / 3, "same")
 
 
@@ -66,7 +68,7 @@ def find_runs(t, s, th, low_ratio=0.5, min_len=0.08):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("audio")
-    p.add_argument("--th", type=float, default=16)
+    p.add_argument("--th", type=float, default=11)
     p.add_argument("--grape-len", type=float, default=0.7)
     a = p.parse_args()
     t, s = tone_strength(load(a.audio))

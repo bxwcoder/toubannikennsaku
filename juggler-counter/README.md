@@ -14,6 +14,7 @@
 | `stage1/payout_fingerprint.py` | 払い出し音の「指紋」照合テスト（実録音で使用） |
 | `stage1/game_start_match.py` | リール回転開始音の照合テスト（実録音で使用） |
 | `stage1/count_all.py` | ゲーム数・ブドウ・チェリーをまとめて数える試作 |
+| `stage1/payout_tone.py` | 払い出し音を「音の高さの組み合わせ」で見つける（MJ5・MJ6共通） |
 | `stage1/RESULTS.md` | 実験結果のまとめ |
 | `stage1/RECORDING_GUIDE.md` | 実機録音のお願い（録り方・メモの取り方） |
 
