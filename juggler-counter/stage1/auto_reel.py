@@ -7,6 +7,7 @@
   ・ジャグラーは1ゲーム最低約4.1秒なので、その音は「4.1秒以上の間隔で何十回も、同じ波形で」現れる。
   ・そこで、録音の最初の部分から音の立ち上がりを候補として切り出し、
     録音全体で「同じ波形の音が4.1〜6秒間隔で何回現れるか」を調べ、一番多いものをお手本にする。
+  ・見つかった同じ音を全部重ねて平均し、BGMなどの影響を減らしたお手本を作る。
   ・お手本を切り取らなくても、録音を1本渡すだけで登録できる可能性がある。
 
 使い方:
@@ -36,7 +37,8 @@ def main():
     p.add_argument("audio")
     p.add_argument("--search", type=float, nargs=2, default=[5, 40], help="候補を探す範囲（秒）")
     p.add_argument("--len", type=float, default=0.8, help="お手本の長さ（秒）")
-    p.add_argument("--th", type=float, default=0.6)
+    p.add_argument("--th", type=float, default=None,
+                   help="そっくり度のしきい値。省略時は録音ごとに自動で決める（一番大きな「すき間」）")
     p.add_argument("--save")
     a = p.parse_args()
 
@@ -64,11 +66,26 @@ def main():
     print(f"お手本の候補: {c:.2f}秒の音（同じ音が{n}回、間隔の中央値{med:.2f}秒、"
           f"1ゲーム間隔の割合{gl * 100:.0f}%）")
 
-    # 元の細かさで、少し前から切り出して数え直す
+    # 元の細かさで、少し前から切り出す
     start = max(0.0, c - 0.05)
-    tmpl = x[int(start * SR):int((start + a.len) * SR)]
+    n_len = int(a.len * SR)
+    tmpl = x[int(start * SR):int(start * SR) + n_len]
+    # 見つかった同じ音を全部重ねて平均する → BGMなど毎回違う音が打ち消され、お手本がきれいになる
+    for _ in range(3):
+        s = match_curve(x, tmpl)
+        pk, _ = find_peaks(s, height=0.45, distance=int(3.0 * SR))
+        segs = [x[k:k + n_len] / (np.std(x[k:k + n_len]) + 1e-9) for k in pk if k + n_len < len(x)]
+        tmpl = np.mean(segs, axis=0)
+    print(f"お手本を{len(segs)}個の音の平均で作り直しました")
     s = match_curve(x, tmpl)
     pk, _ = find_peaks(s, height=0.1, distance=int(1.0 * SR))
+    if a.th is None:
+        # 山の高さを高い順に並べ、5番目以降で一番大きく落ちる所の真ん中をしきい値にする
+        v = np.sort(s[pk])[::-1]
+        drops = v[4:-1] - v[5:]
+        i = int(np.argmax(drops)) + 4
+        a.th = (v[i] + v[i + 1]) / 2
+        print(f"しきい値を自動で決定: {a.th:.2f}（{v[i]:.2f} と {v[i + 1]:.2f} の間）")
     games, last = [], -1e9
     for k in pk:
         if s[k] >= a.th and (k - last) / SR >= 3.0:
@@ -79,7 +96,7 @@ def main():
           f"数えなかった音の最高{max(others) if others else 0:.2f}）")
     if a.save:
         import soundfile as sf
-        sf.write(a.save, tmpl, SR)
+        sf.write(a.save, tmpl / np.abs(tmpl).max() * 0.5, SR)
         print("お手本を保存:", a.save)
 
 
